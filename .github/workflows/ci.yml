@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Unit tests, then the end-to-end test: the plugin built to WebAssembly and
+  # run by orc (pinned in go.mod as a tool) against git http-backend and a fake LFS server.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: go vet ./...
+      - name: Vet the WebAssembly build
+        env:
+          GOOS: wasip1
+          GOARCH: wasm
+        run: go vet ./...
+      - run: go test ./...
+      - name: Release build
+        env:
+          GOOS: wasip1
+          GOARCH: wasm
+        run: |
+          go build -buildmode=c-shared -o plugin.wasm .
+          ls -l plugin.wasm
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: golangci-lint run ./...
+      - name: Lint the WebAssembly build
+        env:
+          GOOS: wasip1
+          GOARCH: wasm
+        run: golangci-lint run ./...
+      - run: actionlint
+      - run: uvx --from yamllint==1.38.0 yamllint --strict .
