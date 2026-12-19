@@ -48,7 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          pr=$(gh pr list --label 'autorelease: pending' --state open --json headRefName,headRefOid --jq '.[0] // empty')
+          pr=$(gh pr list --label 'autorelease: pending' --state open \
+            --json headRefName,headRefOid --jq '.[0] // empty')
           if [ -z "$pr" ]; then
             echo "No open release pull request"
             exit 0
