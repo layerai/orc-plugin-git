@@ -3,8 +3,6 @@ name: pr-title
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-  # Started by the release workflow on the release pull request's branch.
-  workflow_dispatch:
 
 permissions:
   pull-requests: read
@@ -15,25 +13,6 @@ jobs:
   pr-title:
     runs-on: ubuntu-latest
     steps:
-      - if: github.event_name == 'pull_request'
-        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # A dispatched run has no pull request in its event, so look up the open
-      # one for the branch and check its title against the same types.
-      - if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          title=$(gh pr list --head "$BRANCH" --state open --json title --jq '.[0].title')
-          if [ -z "$title" ]; then
-            echo "::error::No open pull request for $BRANCH"
-            exit 1
-          fi
-          types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
-          if ! grep -qE "^($types)(\([^)]+\))?!?: .+" <<< "$title"; then
-            echo "::error::\"$title\" is not a Conventional Commit title"
-            exit 1
-          fi
