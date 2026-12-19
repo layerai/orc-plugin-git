@@ -32,10 +32,10 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # release-please pushes its pull request with this workflow's own token, and
-  # pushes made with that token start no workflows, so the checks main requires
-  # would never run on the release pull request. A workflow_dispatch made with
-  # the token does run, and its checks land on the branch's head commit.
+  # release-please pushes its pull request as github-actions[bot], and GitHub
+  # holds the pull_request runs such a push starts until someone approves
+  # them, so the checks main requires would never run on the release pull
+  # request. Approve the held runs for the branch's head commit.
   release-pr-checks:
     needs: release-please
     if: needs.release-please.outputs.pr_branch != ''
@@ -48,9 +48,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BRANCH: ${{ needs.release-please.outputs.pr_branch }}
         run: |
-          for workflow in ci.yml dco.yml pr-title.yml; do
-            gh workflow run "$workflow" --ref "$BRANCH"
+          sha=$(gh api "repos/$GH_REPO/branches/$BRANCH" --jq .commit.sha)
+          # The runs appear a few seconds after the push; wait for one from
+          # each workflow that runs on pull requests (ci, dco and pr-title).
+          for _ in $(seq 30); do
+            runs=$(gh run list --branch "$BRANCH" --commit "$sha" --event pull_request --json databaseId,conclusion)
+            for id in $(jq -r '.[] | select(.conclusion == "action_required") | .databaseId' <<< "$runs"); do
+              gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve"
+              echo "Approved run $id"
+            done
+            if [ "$(jq length <<< "$runs")" -ge 3 ]; then
+              exit 0
+            fi
+            sleep 10
           done
+          echo "::error::The release pull request's runs did not appear"
+          exit 1
 
   # Builds the plugin, attaches plugin.wasm and its checksum (the assets orc
   # init downloads) to the draft release, then publishes it. The repository
