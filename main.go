@@ -23,7 +23,7 @@ import (
 )
 
 // Version is this plugin's version.
-const Version = "0.0.0" // x-release-please-version
+const Version = "0.1.0" // x-release-please-version
 
 // knownLFSHosts are the hosts a hosting service sends LFS uploads to, asked
 // for along with the repository's host.
