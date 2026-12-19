@@ -24,12 +24,33 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      pr_branch: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).headBranchName }}
     steps:
       - id: release
         uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # release-please pushes its pull request with this workflow's own token, and
+  # pushes made with that token start no workflows, so the checks main requires
+  # would never run on the release pull request. A workflow_dispatch made with
+  # the token does run, and its checks land on the branch's head commit.
+  release-pr-checks:
+    needs: release-please
+    if: needs.release-please.outputs.pr_branch != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.release-please.outputs.pr_branch }}
+        run: |
+          for workflow in ci.yml dco.yml pr-title.yml; do
+            gh workflow run "$workflow" --ref "$BRANCH"
+          done
 
   # Builds the plugin, attaches plugin.wasm and its checksum (the assets orc
   # init downloads) to the draft release, then publishes it. The repository
